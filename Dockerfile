@@ -22,6 +22,24 @@ RUN git clone https://github.com/google/nsjail.git /tmp/nsjail \
     && strip nsjail \
     && mv nsjail /nsjail
 
+# Build Cythonized API
+FROM python:3.11-slim as api-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Install runtime deps and Cython (builder-only)
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt Cython
+
+# Compile app.py to extension in-place
+COPY app.py .
+RUN python -m Cython.Build.Cythonize -i app.py
+
+# Final runtime image
 FROM python:3.11-slim
 
 # Runtime libs for nsjail and healthcheck
@@ -45,7 +63,10 @@ COPY requirements.txt .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
+# Copy compiled API module (rename to app.so for clean import as module 'app')
+COPY --from=api-builder /build/app.cpython-*.so /app/app.so
+
+# Copy application code (optional, but not used at runtime for import)
 COPY app.py .
 
 # Expose port
@@ -55,5 +76,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8080/health || exit 1
 
-# Run the application (requires --privileged or appropriate capabilities for nsjail)
-CMD ["python3", "app.py"]
+# Use gunicorn to serve compiled API module (imports app:app from app.so)
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--timeout", "60", "app:app"]
