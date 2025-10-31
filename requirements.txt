@@ -2,3 +2,14 @@ Flask==3.1.2
 gunicorn==23.0.0
 pandas==2.2.3
 numpy==1.26.4
+# Data Science & ML
+scikit-learn==1.5.2
+scipy==1.14.1
+matplotlib==3.10.0
+# Utilities
+decorator==5.1.1
+pluggy==1.5.0
+# File & Data Processing
+openpyxl==3.1.5
+# Development & Code Generation
+Copier==9.3.1

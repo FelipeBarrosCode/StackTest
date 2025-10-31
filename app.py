@@ -99,21 +99,25 @@ def build_nsjail_cmd(workdir):
         '--mode', 'o',                # one-shot
         '--time_limit', '10',         # seconds
         '--max_cpus', '1',
-        '--cgroup_mem_max', str(256 * 1024 * 1024),  # 256MB
         '--iface_no_lo',              # no network
         '--disable_proc',
+        '--disable_clone_newuser',    # Disable user namespace for Docker compatibility
+        '--disable_rlimits',          # Disable rlimits for Docker compatibility
         '--rlimit_cpu', '5',
         '--cwd', '/work',
+        '--env', 'LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/lib',
+        '--env', 'PYTHONUNBUFFERED=1',
+        '--env', 'HOME=/work',
+        '--env', 'MPLCONFIGDIR=/work',
     ]
 
     # Bind common runtime paths if they exist in the container
-    for ro_path in ['/usr', '/lib', '/lib64', '/bin', '/usr/local']:
+    for ro_path in ['/usr', '/bin', '/lib', '/usr/local', '/usr/local/lib']:
         if os.path.exists(ro_path):
             cmd += ['--bindmount_ro', ro_path]
 
-    cmd += ['--bindmount_rw', '/tmp']
-    cmd += ['--bindmount_rw', f'{workdir}:/work']
-    cmd += ['--', '/usr/bin/python3', '/work/runner.py']
+    cmd += ['--bindmount', f'{workdir}:/work']
+    cmd += ['--', '/usr/local/bin/python3', '/work/runner.py']
     return cmd
 
 def execute_with_nsjail(script_text):
@@ -154,7 +158,6 @@ except TypeError as e:
     cmd = build_nsjail_cmd(workdir)
 
     env = os.environ.copy()
-    env['PYTHONUNBUFFERED'] = '1'
 
     process = subprocess.Popen(
         cmd,
